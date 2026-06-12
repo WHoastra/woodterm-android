@@ -51,8 +51,11 @@ gradlew assembleRelease    # release APK, signed with signing/woodterm-release.k
 APKs land in `app/build/outputs/apk/<variant>/`. A ready-to-install copy is
 kept in `dist/`.
 
-> The release keystore in `signing/` (passwords: `woodterm`) is for personal
-> sideloading. Keep it — installing an upgrade requires the same key.
+> Release builds are signed with a local keystore at
+> `signing/woodterm-release.keystore`, which is **not** checked into git —
+> keep your own backup. Without it `assembleRelease` builds unsigned (debug
+> builds always work). Installing an upgrade over a previous install requires
+> the same key.
 
 ## Installing on a phone
 
