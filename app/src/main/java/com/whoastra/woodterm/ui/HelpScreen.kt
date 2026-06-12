@@ -47,11 +47,13 @@ fun HelpScreen(onClose: () -> Unit) {
             Section("1 · Quick start (60 seconds)")
             Body(
                 "Plug a USB-to-serial adapter (FTDI, CP210x, CH340, PL2303, or CDC-ACM) " +
-                    "into the phone with a USB-C / OTG adapter. In Connection config pick " +
-                    "Serial, choose the port, set the baud rate (default 9600), then tap " +
-                    "Connect and allow USB access when Android asks. Received data appears " +
-                    "in the terminal with cyan timestamps; NMEA sentences get a green ✓ or " +
-                    "red ✗ checksum flag."
+                    "into the phone with a USB-C / OTG adapter. Tap ☰ (top-left) to open " +
+                    "the session settings, pick Serial, choose the port, set the baud rate " +
+                    "(default 9600), then tap Connect and allow USB access when Android " +
+                    "asks. Settings close automatically and live data fills the screen — " +
+                    "cyan timestamps, with a green ✓ or red ✗ checksum flag on NMEA " +
+                    "sentences. The Connect/Disconnect button in the bottom status bar " +
+                    "reconnects without reopening settings."
             )
 
             Section("2 · Sessions & tabs")
@@ -59,8 +61,10 @@ fun HelpScreen(onClose: () -> Unit) {
                 "Each tab is one fully independent session: its own connection, display " +
                     "settings, logging, forwarding, and simulator. Tap + in the tab row for " +
                     "a new session and ✕ on a tab to close it (one session always remains). " +
-                    "The tab title becomes the connection summary once connected, e.g. " +
-                    "\"CH340 @ 9600 8N1\"."
+                    "All of a session's setup lives behind the ☰ button — including a " +
+                    "Session name field. Name it and that shows on the tab (and names the " +
+                    "auto log files); leave it blank and the tab shows the connection " +
+                    "summary, e.g. \"CH340 @ 9600 8N1\"."
             )
 
             Section("3 · Connection panel")

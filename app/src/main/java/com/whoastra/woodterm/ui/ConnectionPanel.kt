@@ -82,7 +82,7 @@ fun ConnectionPanelContent(session: Session) {
                 session.connected -> "Disconnect"
                 else -> "Connect"
             },
-            onClick = { onConnectClicked(ctx, session, ports) },
+            onClick = { connectFromFields(ctx, session) },
             accent = !session.connected,
             enabled = !session.connecting,
             modifier = Modifier.fillMaxWidth(),
@@ -329,18 +329,17 @@ private fun UdpPage(session: Session, editable: Boolean) {
 
 // --- connect logic ------------------------------------------------------------
 
-private fun onConnectClicked(
-    ctx: Context,
-    session: Session,
-    ports: List<UsbAccess.PortEntry>,
-) {
+/** Connect (or disconnect) using the session's current field values. */
+fun connectFromFields(ctx: Context, session: Session) {
     if (session.connected) {
         session.disconnect()
         return
     }
     when (session.transport) {
         "Serial" -> {
+            val ports = UsbAccess.listPorts(ctx)
             val entry = ports.firstOrNull { it.key == session.serial.portKey }
+                ?: ports.firstOrNull().takeIf { session.serial.portKey.isBlank() }
             if (entry == null) {
                 session.setError("no serial port selected")
                 return

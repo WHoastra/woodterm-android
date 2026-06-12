@@ -4,7 +4,6 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -18,8 +17,6 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
@@ -49,9 +46,12 @@ import com.whoastra.woodterm.ui.theme.Wt
 fun WoodTermApp() {
     val sm = SessionManager
     var showHelp by remember { mutableStateOf(false) }
+    var showSettings by remember { mutableStateOf(false) }
     var showAbout by remember { mutableStateOf(false) }
     var showSave by remember { mutableStateOf(false) }
     var showLoad by remember { mutableStateOf(false) }
+
+    val session = sm.sessions.getOrNull(sm.currentIndex.coerceIn(0, sm.sessions.size - 1))
 
     Column(
         Modifier
@@ -59,20 +59,24 @@ fun WoodTermApp() {
             .background(Wt.BG)
             .windowInsetsPadding(WindowInsets.safeDrawing),
     ) {
-        if (showHelp) {
-            HelpScreen(onClose = { showHelp = false })
-        } else {
-            TopBar(
-                onHelp = { showHelp = true },
-                onAbout = { showAbout = true },
-                onSaveConfig = { showSave = true },
-                onLoadConfig = { showLoad = true },
-            )
-            SessionTabs()
-            val session = sm.sessions.getOrNull(sm.currentIndex.coerceIn(0, sm.sessions.size - 1))
-            if (session != null) {
-                key(session.id) {
-                    SessionScreen(session, Modifier.weight(1f).fillMaxWidth())
+        when {
+            showHelp -> HelpScreen(onClose = { showHelp = false })
+            showSettings && session != null -> key(session.id) {
+                SettingsScreen(session, onClose = { showSettings = false })
+            }
+            else -> {
+                TopBar(
+                    onSettings = { showSettings = true },
+                    onHelp = { showHelp = true },
+                    onAbout = { showAbout = true },
+                    onSaveConfig = { showSave = true },
+                    onLoadConfig = { showLoad = true },
+                )
+                SessionTabs()
+                if (session != null) {
+                    key(session.id) {
+                        SessionScreen(session, Modifier.weight(1f).fillMaxWidth())
+                    }
                 }
             }
         }
@@ -87,6 +91,7 @@ fun WoodTermApp() {
 
 @Composable
 private fun TopBar(
+    onSettings: () -> Unit,
     onHelp: () -> Unit,
     onAbout: () -> Unit,
     onSaveConfig: () -> Unit,
@@ -98,9 +103,17 @@ private fun TopBar(
         Modifier
             .fillMaxWidth()
             .background(Wt.PANEL)
-            .padding(horizontal = 12.dp, vertical = 8.dp),
+            .padding(horizontal = 6.dp, vertical = 8.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
+        // Hamburger: opens the current session's settings.
+        Text(
+            "☰",
+            color = Wt.TEXT, fontSize = 20.sp,
+            modifier = Modifier
+                .clickable(onClick = onSettings)
+                .padding(horizontal = 10.dp, vertical = 2.dp),
+        )
         Text("Wood Term", color = Wt.TEXT, fontSize = 17.sp, fontWeight = FontWeight.Bold)
         Spacer(Modifier.weight(1f))
         Text(
@@ -126,6 +139,8 @@ private fun TopBar(
                     .padding(horizontal = 10.dp, vertical = 2.dp),
             )
             DropdownMenu(expanded = menuOpen, onDismissRequest = { menuOpen = false }) {
+                MenuItem("Session Settings") { menuOpen = false; onSettings() }
+                HorizontalDivider(color = Wt.ACCENT)
                 MenuItem("New Session") { menuOpen = false; sm.newSession() }
                 MenuItem("Close Session") { menuOpen = false; sm.closeSession(sm.currentIndex) }
                 HorizontalDivider(color = Wt.ACCENT)
@@ -168,7 +183,7 @@ private fun SessionTabs() {
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
                     Text(
-                        s.title,
+                        s.displayTitle(),
                         color = if (i == selected) Wt.TEXT else Wt.TEXT_DIM,
                         fontSize = 12.sp,
                         maxLines = 1,
@@ -198,51 +213,18 @@ private fun SessionTabs() {
     }
 }
 
-// --- one session screen --------------------------------------------------------------
+// --- one session screen: live data front and center -----------------------------------
 
 @Composable
 fun SessionScreen(session: Session, modifier: Modifier = Modifier) {
-    BoxWithConstraints(modifier) {
-        val maxPanelHeight = maxHeight * 0.62f
-        Column(
-            Modifier
-                .fillMaxSize()
-                .padding(8.dp),
-            verticalArrangement = Arrangement.spacedBy(6.dp),
-        ) {
-            // Collapsible config panels; they scroll internally so the terminal
-            // always keeps at least ~40% of the screen.
-            Column(
-                Modifier
-                    .heightIn(max = maxPanelHeight)
-                    .verticalScroll(rememberScrollState()),
-                verticalArrangement = Arrangement.spacedBy(6.dp),
-            ) {
-                ExpandableCard(
-                    "Connection config",
-                    session.configExpanded,
-                    { session.configExpanded = !session.configExpanded },
-                ) { ConnectionPanelContent(session) }
-                ExpandableCard(
-                    "Logging",
-                    session.logExpanded,
-                    { session.logExpanded = !session.logExpanded },
-                ) { LoggingPanelContent(session) }
-                ExpandableCard(
-                    "Forward RX → UDP",
-                    session.fwdExpanded,
-                    { session.fwdExpanded = !session.fwdExpanded },
-                ) { ForwardPanelContent(session) }
-                ExpandableCard(
-                    "Simulator (file playback)",
-                    session.simExpanded,
-                    { session.simExpanded = !session.simExpanded },
-                ) { SimulatorPanelContent(session) }
-            }
-            DataView(session, Modifier.weight(1f).fillMaxWidth())
-            SendBar(session)
-            StatusBar(session)
-        }
+    val ctx = LocalContext.current
+    Column(
+        modifier.padding(8.dp),
+        verticalArrangement = Arrangement.spacedBy(6.dp),
+    ) {
+        DataView(session, Modifier.weight(1f).fillMaxWidth())
+        SendBar(session)
+        StatusBar(session, onToggleConnect = { connectFromFields(ctx, session) })
     }
 }
 
@@ -256,7 +238,7 @@ private fun AboutDialog(onDismiss: () -> Unit) {
         title = { Text("About Wood Term", color = Wt.TEXT, fontSize = 17.sp) },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                Text("Version 1.5.0 (Android)", color = Wt.TEXT, fontSize = 13.sp)
+                Text("Version 1.5.1 (Android)", color = Wt.TEXT, fontSize = 13.sp)
                 Text(
                     "Serial + network terminal for offshore survey device testing.",
                     color = Wt.TEXT, fontSize = 13.sp,
@@ -318,7 +300,6 @@ private fun SaveConfigDialog(onDismiss: () -> Unit) {
 @Composable
 private fun LoadConfigDialog(onDismiss: () -> Unit) {
     val ctx = LocalContext.current
-    val sm = SessionManager
     var names by remember { mutableStateOf(ConfigStore.listNames(ctx)) }
     AlertDialog(
         onDismissRequest = onDismiss,
@@ -370,18 +351,15 @@ private fun LoadConfigDialog(onDismiss: () -> Unit) {
 
 private fun loadConfigIntoNewTabs(name: String) {
     val sm = SessionManager
-    val current = sm.sessions.getOrNull(sm.currentIndex)
-    val ctxSession = current ?: return
-    val cfg = ConfigStore.load(
-        ctxSessionAppContext(), name
-    ) ?: run {
-        ctxSession.setError("could not read config '$name'")
+    val current = sm.sessions.getOrNull(sm.currentIndex) ?: return
+    val cfg = ConfigStore.load(sm.appContext(), name) ?: run {
+        current.setError("could not read config '$name'")
         return
     }
     if (cfg.optString("type") == "woodterm.workspace") {
         val arr = cfg.optJSONArray("sessions")
         if (arr == null || arr.length() == 0) {
-            ctxSession.setError("no sessions found in workspace")
+            current.setError("no sessions found in workspace")
             return
         }
         for (i in 0 until arr.length()) {
@@ -393,6 +371,3 @@ private fun loadConfigIntoNewTabs(name: String) {
         ConfigStore.applyJsonToSession(cfg, s)
     }
 }
-
-// SessionManager already holds the application context; expose it for config IO.
-private fun ctxSessionAppContext() = SessionManager.appContext()

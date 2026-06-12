@@ -114,7 +114,7 @@ private fun HistoryButton(session: Session) {
 
 /** Compact status strip: state dot + text, then RX/TX/FWD/rate/elapsed. */
 @Composable
-fun StatusBar(session: Session) {
+fun StatusBar(session: Session, onToggleConnect: (() -> Unit)? = null) {
     Column(
         Modifier
             .fillMaxWidth()
@@ -133,6 +133,14 @@ fun StatusBar(session: Session) {
                 overflow = TextOverflow.Ellipsis,
                 modifier = Modifier.weight(1f),
             )
+            if (onToggleConnect != null) {
+                WtButton(
+                    text = if (session.connected) "Disconnect" else "Connect",
+                    onClick = onToggleConnect,
+                    accent = !session.connected,
+                    enabled = !session.connecting,
+                )
+            }
         }
         Row(
             Modifier.horizontalScroll(rememberScrollState()),

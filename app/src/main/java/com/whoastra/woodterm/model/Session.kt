@@ -136,6 +136,7 @@ class Session(val id: Int, private val app: Context) : ConnectionListener {
 
     // tab + panel expansion state
     var title by mutableStateOf("New Session")
+    var customName by mutableStateOf("") // user-chosen name; blank = auto summary
     var configExpanded by mutableStateOf(true)
     var logExpanded by mutableStateOf(false)
     var fwdExpanded by mutableStateOf(false)
@@ -196,6 +197,9 @@ class Session(val id: Int, private val app: Context) : ConnectionListener {
     val history = mutableStateListOf<String>()
     var repeating by mutableStateOf(false)
     private var repeatJob: Job? = null
+
+    /** Tab label: the custom name when set, otherwise the connection summary. */
+    fun displayTitle(): String = customName.trim().ifBlank { title }
 
     // --- directories --------------------------------------------------------
     fun logDir(): File = File(app.getExternalFilesDir(null), "logs")
@@ -463,7 +467,8 @@ class Session(val id: Int, private val app: Context) : ConnectionListener {
     // --- logging -------------------------------------------------------------------
     fun toggleLogging(on: Boolean) {
         if (on) {
-            val summary = connection?.configSummary() ?: "session"
+            val summary = customName.trim()
+                .ifBlank { connection?.configSummary() ?: "session" }
             val base = log.explicitBase.trim().ifEmpty { defaultLogFilename(summary) }
             val rotate = (log.rotateMb.toLongOrNull() ?: 0L) * 1024L * 1024L
             val lg = SessionLogger(

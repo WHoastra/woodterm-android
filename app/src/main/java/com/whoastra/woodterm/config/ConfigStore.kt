@@ -57,6 +57,7 @@ object ConfigStore {
         val obj = JSONObject()
         obj.put("type", "woodterm.session")
         obj.put("version", 1)
+        obj.put("name", s.customName)
 
         val conn = JSONObject()
         conn.put("transport", s.transport)
@@ -121,6 +122,7 @@ object ConfigStore {
     private val FLOW_LABELS = listOf("None", "XON/XOFF", "RTS/CTS", "DSR/DTR")
 
     fun applyJsonToSession(cfg: JSONObject, s: Session) {
+        s.customName = cfg.optString("name", "")
         val conn = cfg.optJSONObject("connection") ?: JSONObject()
         s.transport = conn.optString("transport", "Serial")
             .takeIf { it in listOf("Serial", "TCP Client", "TCP Server", "UDP") } ?: "Serial"
